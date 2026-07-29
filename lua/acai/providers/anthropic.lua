@@ -19,13 +19,17 @@ function M.build_request(ctx, cfg)
     },
   })
 
+  local headers = {
+    ["Content-Type"] = "application/json",
+    ["anthropic-version"] = "2023-06-01",
+  }
+  if api_key then
+    headers["x-api-key"] = api_key
+  end
+
   return {
     url = cfg.api_base .. "/messages",
-    headers = {
-      ["Content-Type"] = "application/json",
-      ["x-api-key"] = api_key,
-      ["anthropic-version"] = "2023-06-01",
-    },
+    headers = headers,
     body = body,
   }
 end

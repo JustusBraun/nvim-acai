@@ -23,11 +23,14 @@ function M.build_user_content(ctx)
   )
 end
 
----Read and validate an API key from the environment.
----Errors if the key is missing or empty.
+---Read an API key from the environment.
+---Returns nil if api_key_env is "" (no key required) or the env var is unset.
 ---@param cfg table {api_key_env: string}
----@return string api_key
+---@return string|nil api_key
 function M.get_api_key(cfg)
+  if cfg.api_key_env == "" then
+    return nil
+  end
   local key = os.getenv(cfg.api_key_env)
   if not key or key == "" then
     error("[acai] " .. cfg.api_key_env .. " is not set")

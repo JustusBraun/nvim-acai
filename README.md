@@ -107,7 +107,7 @@ require("acai").setup({
   provider = "openai",
   providers = {
     openai = {
-      api_key_env = "OLLAMA_API_KEY", -- or set to any non-empty value
+      api_key_env = "OLLAMA_API_KEY", -- or set to "" if no API key is required (e.g. local setup)
       api_base = "http://localhost:11434/v1",
       model = "codellama",
     },

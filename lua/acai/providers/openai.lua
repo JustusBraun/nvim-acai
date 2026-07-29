@@ -19,12 +19,16 @@ function M.build_request(ctx, cfg)
     },
   })
 
+  local headers = {
+    ["Content-Type"] = "application/json",
+  }
+  if api_key then
+    headers["Authorization"] = "Bearer " .. api_key
+  end
+
   return {
     url = cfg.api_base .. "/chat/completions",
-    headers = {
-      ["Content-Type"] = "application/json",
-      ["Authorization"] = "Bearer " .. api_key,
-    },
+    headers = headers,
     body = body,
   }
 end
