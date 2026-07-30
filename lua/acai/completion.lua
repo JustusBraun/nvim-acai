@@ -4,6 +4,7 @@ local context = require("acai.context")
 local ghost = require("acai.ghost")
 local http = require("acai.http")
 local providers = require("acai.providers")
+local util = require("acai.util")
 
 local request_id = 0
 local current_job = nil
@@ -79,6 +80,10 @@ function M.request()
         current_job = nil
         vim.notify("[acai] " .. err, vim.log.levels.WARN)
         return
+      end
+      -- Safety-net: truncate at suffix even if the provider didn't.
+      if text and ctx.suffix and ctx.suffix ~= "" then
+        text = util.truncate_at_suffix(text, ctx.suffix)
       end
       show_if_valid(text)
     end)
