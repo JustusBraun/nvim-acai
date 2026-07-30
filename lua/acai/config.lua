@@ -24,6 +24,14 @@ local defaults = {
       max_tokens = 256,
       temperature = 0.0,
     },
+    fim = {
+      api_key_env = "VLLM_API_KEY",
+      api_base = "http://localhost:8181/v1",
+      model = "codestral",
+      fim_format = "codestral",
+      max_tokens = 256,
+      temperature = 0.0,
+    },
   },
   completion = {
     debounce_ms = 200,

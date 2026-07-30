@@ -4,6 +4,7 @@ local context = require("acai.context")
 local ghost = require("acai.ghost")
 local http = require("acai.http")
 local providers = require("acai.providers")
+local util = require("acai.util")
 
 local request_id = 0
 local current_job = nil
@@ -12,7 +13,11 @@ local current_job = nil
 function M.cancel()
   request_id = request_id + 1
   if current_job then
-    http.cancel(current_job)
+    if type(current_job) == "function" then
+      current_job()
+    else
+      http.cancel(current_job)
+    end
     current_job = nil
   end
 end
@@ -33,12 +38,6 @@ function M.request()
 
   local provider, provider_cfg = providers.resolve()
 
-  local ok, req = pcall(provider.build_request, ctx, provider_cfg)
-  if not ok then
-    vim.notify(tostring(req), vim.log.levels.WARN)
-    return
-  end
-
   local my_request_id = request_id
 
   -- Snapshot the context the completion is computed for, so a response
@@ -47,20 +46,12 @@ function M.request()
   local tick = vim.api.nvim_buf_get_changedtick(buf)
   local cursor = vim.api.nvim_win_get_cursor(0)
 
-  current_job = http.post(req.url, req.headers, req.body, function(err, response)
-    -- Stale request — ignore. Checked first so a late callback from a
-    -- cancelled job doesn't clobber the handle of the job that replaced it.
+  local function show_if_valid(text)
     if my_request_id ~= request_id then
       return
     end
     current_job = nil
 
-    if err then
-      vim.notify("[acai] " .. err, vim.log.levels.WARN)
-      return
-    end
-
-    local text = provider.parse_response(response)
     if not text or text == "" then
       return
     end
@@ -77,7 +68,53 @@ function M.request()
     then
       ghost.show(text)
     end
-  end)
+  end
+
+  if provider.request then
+    -- FIM provider: multi-step flow (tokenize then complete)
+    local ok, cancel_fn = pcall(provider.request, ctx, provider_cfg, function(err, text)
+      if my_request_id ~= request_id then
+        return
+      end
+      if err then
+        current_job = nil
+        vim.notify("[acai] " .. err, vim.log.levels.WARN)
+        return
+      end
+      -- Safety-net: truncate at suffix even if the provider didn't.
+      if text and ctx.suffix and ctx.suffix ~= "" then
+        text = util.truncate_at_suffix(text, ctx.suffix)
+      end
+      show_if_valid(text)
+    end)
+    if not ok then
+      vim.notify("[acai] " .. tostring(cancel_fn), vim.log.levels.WARN)
+      return
+    end
+    current_job = cancel_fn
+  else
+    -- Standard single-step flow
+    local ok, req = pcall(provider.build_request, ctx, provider_cfg)
+    if not ok then
+      vim.notify(tostring(req), vim.log.levels.WARN)
+      return
+    end
+
+    current_job = http.post(req.url, req.headers, req.body, function(err, response)
+      if my_request_id ~= request_id then
+        return
+      end
+      current_job = nil
+
+      if err then
+        vim.notify("[acai] " .. err, vim.log.levels.WARN)
+        return
+      end
+
+      local text = provider.parse_response(response)
+      show_if_valid(text)
+    end)
+  end
 end
 
 return M
